@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>404 | Signal Lost</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Syncopate:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --bg-deep: #030303;
+            --bg-panel: #0a0a0a;
+            --accent-primary: #ff003c;
+            --accent-glow: rgba(255, 0, 60, 0.25);
+            --text-main: #ffffff;
+            --text-muted: #8892b0;
+            --border-glass: rgba(255, 255, 255, 0.08);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background: var(--bg-deep);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .error-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-glass);
+            border-radius: 18px;
+            padding: 4rem 3rem;
+            max-width: 520px;
+            width: 90%;
+            box-shadow: 0 0 70px rgba(0,0,0,0.7);
+            animation: glitchIn 0.8s ease forwards;
+        }
+
+        .code {
+            font-family: 'Syncopate', sans-serif;
+            font-size: 4rem;
+            letter-spacing: 6px;
+            color: var(--accent-primary);
+            text-shadow: 0 0 30px var(--accent-glow);
+            margin-bottom: 1rem;
+        }
+
+        h1 {
+            font-family: 'Syncopate', sans-serif;
+            font-size: 1.6rem;
+            letter-spacing: 3px;
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+        }
+
+        p {
+            color: var(--text-muted);
+            line-height: 1.7;
+            margin-bottom: 2.5rem;
+            font-size: 1rem;
+        }
+
+        .home-btn {
+            display: inline-block;
+            padding: 1rem 2.4rem;
+            background: var(--accent-primary);
+            color: white;
+            text-decoration: none;
+            font-weight: 700;
+            border-radius: 6px;
+            letter-spacing: 2px;
+            font-family: 'Syncopate', sans-serif;
+            transition: 0.3s;
+            box-shadow: 0 0 25px var(--accent-glow);
+        }
+
+        .home-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 0 45px var(--accent-glow);
+        }
+
+        @keyframes glitchIn {
+            from {
+                opacity: 0;
+                transform: translateY(40px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="error-card">
+        <div class="code">404</div>
+
+        <h1>Signal Lost</h1>
+
+        <p>
+            The requested resource does not exist or has been moved.<br>
+            You may have followed a broken transmission.
+        </p>
+
+        <a href="index.html" class="home-btn">
+            RETURN TO SYSTEM
+        </a>
+    </div>
+
+</body>
+</html>

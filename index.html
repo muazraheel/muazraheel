@@ -1,0 +1,810 @@
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+        <title>Muaz Raheel</title>
+        <link rel="icon" type="image/x-icon" href="fav.png">
+        
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+        <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Syncopate:wght@700&display=swap" rel="stylesheet">
+
+        <style>
+            /* =========================================
+            1. SYSTEM VARIABLES & RESET
+            ========================================= */
+            :root {
+                --bg-deep: #030303;
+                --bg-panel: #0a0a0a;
+                --accent-primary: #ff003c;
+                --accent-glow: rgba(255, 0, 60, 0.25);
+                --text-main: #ffffff;
+                --text-muted: #8892b0;
+                --border-glass: rgba(255, 255, 255, 0.08);
+                --surface-glass: rgba(20, 20, 20, 0.6);
+                --sidebar-width: 90px;
+                --easing: cubic-bezier(0.23, 1, 0.32, 1);
+            }
+
+            * { margin: 0; padding: 0; box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+            
+            html { 
+                scroll-behavior: smooth; 
+                overflow-x: hidden; 
+            }
+
+            body { 
+                background-color: var(--bg-deep); 
+                color: var(--text-main); 
+                font-family: 'Outfit', sans-serif; 
+                overflow-x: hidden;
+                width: 100vw;
+                min-height: 100vh;
+                cursor: none;   
+            }
+            /* Center-based positioning */
+#c-dot, #c-ring {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 999999;
+}
+
+/* Small dot */
+#c-dot {
+    width: 6px;
+    height: 6px;
+    background: #fff;
+    border-radius: 50%;
+    mix-blend-mode: difference;
+}
+
+/* Outer ring */
+#c-ring {
+    width: 40px;
+    height: 40px;
+    border: 1px solid #ff003c;
+    border-radius: 50%;
+    transition: 
+        transform 0.3s ease,
+        background 0.3s ease;
+}
+
+/* Disable cursor on mobile */
+@media (max-width: 900px) {
+    #c-dot, #c-ring {
+        display: none;
+    }
+    body {
+        cursor: auto;
+    }
+}
+
+            /* Scrollbar Styling */
+            ::-webkit-scrollbar { width: 6px; }
+            ::-webkit-scrollbar-track { background: var(--bg-deep); }
+            ::-webkit-scrollbar-thumb { background: var(--accent-primary); border-radius: 3px; }
+
+            /* =========================================
+            2. PRELOADER
+            ========================================= */
+            #preloader {
+                position: fixed; inset: 0; background: #000; z-index: 99999;
+                display: flex; align-items: center; justify-content: center;
+                flex-direction: column; transition: opacity 0.5s ease;
+            }
+            .loader-text {
+                font-family: 'Syncopate'; font-weight: 700; letter-spacing: 5px;
+                color: var(--accent-primary); margin-bottom: 20px; animation: pulse 1s infinite;
+            }
+            .loader-bar {
+                width: 200px; height: 2px; background: #333; position: relative; overflow: hidden;
+            }
+            .loader-bar::after {
+                content: ''; position: absolute; left: 0; top: 0; height: 100%; width: 100%;
+                background: var(--accent-primary); animation: load 1.5s ease-in-out forwards;
+            }
+
+            @keyframes load { 0% { transform: translateX(-100%); } 100% { transform: translateX(0); } }
+            @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+            /* =========================================
+            3. LAYOUT ARCHITECTURE
+            ========================================= */
+            #webgl-background { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; opacity: 0.6; pointer-events: none; }
+
+            /* Sidebar Navigation (Desktop) */
+            .sidebar {
+                position: fixed; left: 0; top: 0; height: 100vh; width: var(--sidebar-width);
+                background: rgba(5, 5, 5, 0.85); backdrop-filter: blur(12px);
+                border-right: 1px solid var(--border-glass);
+                display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+                padding: 3rem 0; z-index: 1000; transition: transform 0.3s ease;
+            }
+
+            .brand-logo { 
+                font-family: 'Syncopate'; font-weight: 700; color: var(--accent-primary); 
+                font-size: 1.5rem; text-shadow: 0 0 10px var(--accent-glow);
+            }
+
+            .nav-menu { display: flex; flex-direction: column; gap: 3rem; }
+            .nav-item { 
+                color: var(--text-muted); font-size: 1.25rem; transition: 0.3s; position: relative; 
+                display: flex; align-items: center; justify-content: center; width: 50px; height: 50px;
+            }
+            .nav-item::before {
+                content: ''; position: absolute; left: -22px; width: 3px; height: 0%;
+                background: var(--accent-primary); transition: 0.3s;
+            }
+            .nav-item:hover, .nav-item.active { color: var(--text-main); }
+            .nav-item:hover::before { height: 100%; }
+
+            /* Main Content Container */
+            .viewport { 
+                margin-left: var(--sidebar-width); 
+                width: calc(100% - var(--sidebar-width)); 
+                position: relative;
+            }
+
+            section {
+                min-height: 100vh; /* Default desktop height */
+                padding: 80px 10%;
+                display: flex; flex-direction: column; justify-content: center;
+                border-bottom: 1px solid rgba(255,255,255,0.02);
+            }
+
+            /* Headers */
+            .section-tag { 
+                color: var(--accent-primary); font-size: 0.85rem; letter-spacing: 4px; 
+                text-transform: uppercase; font-weight: 700; margin-bottom: 1rem; display: block;
+            }
+            .headline { 
+                font-family: 'Syncopate'; font-size: clamp(2rem, 5vw, 4rem); 
+                text-transform: uppercase; margin-bottom: 3rem; 
+            }
+
+            /* =========================================
+            4. HERO SECTION
+            ========================================= */
+            .hero-title {
+                font-family: 'Syncopate'; font-weight: 700; line-height: 0.9;
+                font-size: clamp(3rem, 10vw, 8rem); margin-bottom: 1.5rem;
+                background: linear-gradient(to bottom, #fff, #888);
+                -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            }
+            .hero-desc {
+                font-size: 1.2rem; color: var(--text-muted); max-width: 600px; 
+                line-height: 1.7; margin-bottom: 2.5rem; border-left: 2px solid var(--accent-primary);
+                padding-left: 1.5rem;
+            }
+            .cta-btn {
+                display: inline-block; padding: 1rem 2.5rem; background: var(--accent-primary);
+                color: white; font-weight: 700; text-decoration: none; border-radius: 4px;
+                text-transform: uppercase; letter-spacing: 1px; transition: 0.3s;
+                box-shadow: 0 0 20px var(--accent-glow);
+            }
+            .cta-btn:hover { transform: translateY(-3px); box-shadow: 0 0 40px var(--accent-glow); }
+
+            /* =========================================
+            5. BENTO GRID (ABOUT)
+            ========================================= */
+            .bento-container { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 280px; gap: 1.5rem; }
+            
+            .bento-card {
+                background: var(--bg-panel); border: 1px solid var(--border-glass);
+                border-radius: 16px; padding: 2rem; position: relative; overflow: hidden;
+                transition: all 0.4s var(--easing); display: flex; flex-direction: column; justify-content: space-between;
+            }
+            .bento-card:hover { border-color: var(--accent-primary); transform: translateY(-5px); }
+            
+            .bento-card h3 { font-size: 1.2rem; color: var(--text-main); margin-bottom: 0.5rem; }
+            .bento-card p { font-size: 0.95rem; color: var(--text-muted); line-height: 1.6; }
+            .stat-huge { font-size: 4rem; font-weight: 800; color: var(--accent-primary); line-height: 1; }
+            
+            .span-2 { grid-column: span 2; }
+            .span-row-2 { grid-row: span 2; }
+
+            .icon-box { 
+                width: 50px; height: 50px; background: rgba(255,255,255,0.05); 
+                border-radius: 10px; display: grid; place-items: center; margin-bottom: 1rem;
+                color: var(--accent-primary); font-size: 1.2rem;
+            }
+
+            /* =========================================
+            6. PROJECT SYSTEM (LIGHTBOX)
+            ========================================= */
+            .project-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 2rem; }
+            
+            .project-card {
+                background: var(--bg-panel); border-radius: 12px; border: 1px solid var(--border-glass);
+                overflow: hidden; cursor: pointer; transition: 0.3s; group: hover;
+            }
+            .project-card:hover { border-color: var(--accent-primary); transform: translateY(-5px); }
+            
+            .p-image-wrap { height: 250px; overflow: hidden; position: relative; }
+            .p-image-wrap img { width: 100%; height: 100%; object-fit: cover; transition: 0.5s; }
+            .project-card:hover img { transform: scale(1.05); }
+            .p-overlay {
+                position: absolute; inset: 0; background: rgba(0,0,0,0.7); display: grid; place-items: center;
+                opacity: 0; transition: 0.3s;
+            }
+            .project-card:hover .p-overlay { opacity: 1; }
+            
+            .p-content { padding: 1.5rem; }
+            .p-tag { font-size: 0.75rem; color: var(--accent-primary); text-transform: uppercase; letter-spacing: 2px; }
+
+            /* Lightbox Overlay */
+            #lightbox-modal {
+                position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 10000;
+                display: none; align-items: center; justify-content: center; backdrop-filter: blur(5px);
+                padding: 20px;
+            }
+            #lightbox-modal.active { display: flex; animation: fadeIn 0.3s ease; }
+            .lightbox-content { position: relative; max-width: 1000px; width: 100%; }
+            .lightbox-img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border-glass); box-shadow: 0 0 50px rgba(0,0,0,0.5); }
+            .close-lb { 
+                position: absolute; top: -40px; right: 0; color: white; 
+                font-size: 2rem; cursor: pointer; transition: 0.2s;
+            }
+            .close-lb:hover { color: var(--accent-primary); }
+
+            /* =========================================
+            7. CONTACT MODULE
+            ========================================= */
+            .contact-layout { display: grid; grid-template-columns: 1fr 1.5fr; gap: 4rem; }
+            
+            .input-group { margin-bottom: 1.5rem; position: relative; }
+            .input-field {
+                width: 100%; background: rgba(255,255,255,0.03); border: 1px solid var(--border-glass);
+                padding: 1.2rem; color: white; font-family: 'Outfit'; font-size: 1rem;
+                border-radius: 8px; transition: 0.3s;
+            }
+            .input-field:focus { border-color: var(--accent-primary); outline: none; background: rgba(255,255,255,0.05); }
+            
+            .submit-btn {
+                width: 100%; padding: 1.2rem; background: var(--accent-primary); border: none;
+                color: white; font-weight: 700; border-radius: 8px; cursor: pointer;
+                letter-spacing: 2px; font-family: 'Syncopate'; transition: 0.3s;
+            }
+            .submit-btn:hover { background: #d40032; }
+
+            /* =========================================
+            8. MOBILE RESPONSIVE ENGINE (CRITICAL FIX)
+            ========================================= */
+            @media (max-width: 1024px) {
+                .bento-container { grid-template-columns: repeat(2, 1fr); }
+                .contact-layout { grid-template-columns: 1fr; }
+            }
+
+            @media (max-width: 768px) {
+                /* Transform Sidebar to Bottom Nav */
+                .sidebar {
+                    width: 100%; height: 65px; bottom: 0; top: auto; left: 0;
+                    flex-direction: row; border-right: none; border-top: 1px solid var(--border-glass);
+                    padding: 0 2rem;
+                }
+                .brand-logo { display: none; } /* Hide text logo on mobile nav */
+                .nav-menu { flex-direction: row; width: 100%; justify-content: space-between; gap: 0; }
+                .nav-item { width: auto; height: auto; font-size: 1.4rem; }
+                .nav-item::before { display: none; } /* Remove side indicator */
+
+                /* Main Content Adjustments */
+                .viewport { margin-left: 0; width: 100%; padding-bottom: 80px; /* Space for bottom nav */ }
+                
+                /* Tighten Spaces - No Big Gaps! */
+                section { 
+                    min-height: auto; /* Allow section to shrink to content */
+                    padding: 60px 1.5rem; /* Reduced padding */
+                }
+                
+                /* Typography Scaling */
+                .hero-title { font-size: 3.2rem; }
+                .headline { font-size: 2rem; margin-bottom: 2rem; }
+                
+                /* Bento Stack */
+                .bento-container { grid-template-columns: 1fr; grid-auto-rows: auto; gap: 1rem; }
+                .span-2, .span-row-2 { grid-column: span 1; grid-row: span 1; }
+                
+                /* Contact */
+                .contact-layout { gap: 2rem; }
+                
+                /* Lightbox */
+                .close-lb { top: -35px; right: 10px; }
+            }
+
+            @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        </style>
+    </head>
+    <body>
+        
+    <div id="c-dot"></div>
+    <div id="c-ring"></div>
+
+        <div id="preloader">
+            <div class="loader-text">Loading</div>
+            <div class="loader-bar"></div>
+        </div>
+
+        <canvas id="webgl-background"></canvas>
+
+        <div id="lightbox-modal">
+            <div class="lightbox-content">
+                <span class="close-lb" onclick="closeLightbox()"><i class="fas fa-times"></i></span>
+                <img id="lightbox-img" class="lightbox-img" src="" alt="Full Project View">
+            </div>
+        </div>
+
+        <nav class="sidebar">
+           <a href="#home"
+   style="text-decoration:none;color:inherit;outline:none;-webkit-tap-highlight-color:transparent;">
+  <div class="brand-logo" style="border-bottom:none;">
+    MR
+  </div>
+</a>
+
+            <div class="nav-menu">
+                <a href="#home" class="nav-item active"><i class="fas fa-home"></i></a>
+                <a href="#about" class="nav-item"><i class="fas fa-user-astronaut"></i></a>
+                <a href="#projects" class="nav-item"><i class="fas fa-code-branch"></i></a>
+                <a href="#bots" class="nav-item"><i class="fas fa-robot"></i></a>
+                <a href="#contact" class="nav-item"><i class="fas fa-paper-plane"></i></a>
+            </div>
+            <div class="socials" style="margin-top:auto; display: none;"><i class="fab fa-github"></i></div>
+        </nav>
+
+        <main class="viewport">
+            
+            <section id="home">
+                <span class="section-tag">Front | Back End Developer</span>
+                <h1 class="hero-title">MUAZ<br><span style="color:var(--accent-primary)">RAHEEL</span><br></h1>
+                <p class="hero-desc">
+                    I am Muaz Raheel, a reciprocal of web development & web designing.
+                </p>
+                <div>
+                    <a href="#contact" class="cta-btn">Initiate Contact</a>
+                </div>
+            </section>
+
+            <section id="about">
+                <span class="section-tag">01 / About Me</span>
+                <h2 class="headline">Behind The Code</h2>
+                <div class="bento-container">
+                    <div class="bento-card span-2">
+                        <div class="icon-box"><i class="fas fa-pen-nib"></i></div>
+                        <h3>Design Philosophy</h3>
+                        <p>I am Muaz Raheel, a reciprocal of web development & web designing. My competency is knitted with two years in web designing, one year in web development, enabling me to provide comprehensive digital solutions. My expertise as a web designer strengthens my ability to design visually enticing and user-engaging interfaces.</p>
+                    </div>
+                    <div class="bento-card span-row-2" style="padding: 0;">
+                        <img src="profilepicture.png" alt="Muaz Raheel" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                    </div>
+                    <div class="bento-card" style="justify-content: center; gap: 5px; text-align: center;">
+                        <div class="stat-huge" style="margin-bottom: 0;">30+</div>
+                        <p style="margin: 0; color: var(--text-muted);">Projects Completed</p>
+                    </div>
+                    <div class="bento-card">
+                        <div class="icon-box"><i class="fas fa-cube"></i></div>
+                        <h3>Web Designing</h3>
+                        <p>Specialized in Designing visually enticing and user-engaging interfaces.</p>
+                    </div>
+                    <div class="bento-card span-2">
+                        <div class="icon-box"><i class="fas fa-code"></i></div>
+                        <h3>Web Development</h3>
+                        <p>Expert in developing flawless functionality in web applications.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="projects">
+        <span class="section-tag">02 / Selected Works</span>
+        <h2 class="headline">Main Project's</h2>
+        <div class="project-grid">
+            <div class="project-card">
+                <div class="p-image-wrap" onclick="openLightbox('keygen.png')">
+                    <img src="keygen.png" alt="Cyber Security">
+                    <div class="p-overlay"><i class="fas fa-expand" style="font-size: 2rem; color: white;"></i></div>
+                </div>
+                <div class="p-content">
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <span class="p-tag" style="background: rgba(255,0,60,0.1); padding: 2px 8px; border-radius: 4px;">HTML</span>
+                        <span class="p-tag" style="background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px;">CSS</span>
+                        <span class="p-tag" style="background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px;">JS</span>
+                    </div>
+                    <h3>Key Generator</h3>
+                    <p style="color:var(--text-muted); margin-top:5px; font-size:0.9rem; margin-bottom: 15px;">Key Generator is a API Key Generator .</p>
+                    <a href="https://github.com/muazraheel" target="_blank" class="cta-btn" style="padding: 0.6rem 1.2rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 8px;">
+                        <i class="fab fa-github"></i> View Code
+                    </a>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="p-image-wrap" onclick="openLightbox('archi.png')">
+                    <img src="archi.png" alt="Economy Bot">
+                    <div class="p-overlay"><i class="fas fa-expand" style="font-size: 2rem; color: white;"></i></div>
+                </div>
+                <div class="p-content">
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <span class="p-tag" style="background: rgba(255,0,60,0.1); padding: 2px 8px; border-radius: 4px;">HTML</span>
+                        <span class="p-tag" style="background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px;">CSS</span>
+                        <span class="p-tag" style="background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px;">JS</span>                    
+                    </div>
+                    <h3>Architectural Masterpieces</h3>
+                    <p style="color:var(--text-muted); margin-top:5px; font-size:0.9rem; margin-bottom: 15px;">Architecture Website , with there projects and details.</p>
+                    <a href="https://github.com/muazraheel" target="_blank" class="cta-btn" style="padding: 0.6rem 1.2rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 8px;">
+                        <i class="fab fa-github"></i> View Code
+                    </a>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="p-image-wrap" onclick="openLightbox('ashley.png')">
+                    <img src="ashley.png" alt="UI Design">
+                    <div class="p-overlay"><i class="fas fa-expand" style="font-size: 2rem; color: white;"></i></div>
+                </div>
+                <div class="p-content">
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <span class="p-tag" style="background: rgba(255,0,60,0.1); padding: 2px 8px; border-radius: 4px;">HTML</span>
+                        <span class="p-tag" style="background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px;">CSS</span>
+                        <span class="p-tag" style="background: rgba(255,0,60,0.1); padding: 2px 8px; border-radius: 4px;">PHP</span>
+                        <span class="p-tag" style="background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px;">Python</span>
+                    </div>
+                    <h3>Personal Portfolio</h3>
+                    <p style="color:var(--text-muted); margin-top:5px; font-size:0.9rem; margin-bottom: 15px;">Personal Portfolio</p>
+                    <a href="https://github.com/muazraheel" target="_blank" class="cta-btn" style="padding: 0.6rem 1.2rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 8px;">
+                        <i class="fab fa-github"></i> View Code
+                    </a>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="p-image-wrap" onclick="openLightbox('3dportfolio.png')">
+                    <img src="3dportfolio.png" alt="Data View">
+                    <div class="p-overlay"><i class="fas fa-expand" style="font-size: 2rem; color: white;"></i></div>
+                </div>
+                <div class="p-content">
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <span class="p-tag" style="background: rgba(255,0,60,0.1); padding: 2px 8px; border-radius: 4px;">HTML</span>
+                        <span class="p-tag" style="background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px;">CSS</span>
+                    </div>
+                    <h3>3D Based Portolfio</h3>
+                    <p style="color:var(--text-muted); margin-top:5px; font-size:0.9rem; margin-bottom: 15px;">3D Based Portolfio</p>
+                    <a href="https://github.com/muazraheel" target="_blank" class="cta-btn" style="padding: 0.6rem 1.2rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 8px;">
+                        <i class="fab fa-github"></i> View Code
+                    </a>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="p-image-wrap" onclick="openLightbox('Contactform.png')">
+                    <img src="Contactform.png" alt="Store">
+                    <div class="p-overlay"><i class="fas fa-expand" style="font-size: 2rem; color: white;"></i></div>
+                </div>
+                <div class="p-content">
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <span class="p-tag" style="background: rgba(255,0,60,0.1); padding: 2px 8px; border-radius: 4px;">HTML</span>
+                        <span class="p-tag" style="background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px;">PHP</span>
+                    </div>
+                    <h3>Working Contact Form</h3>
+                    <p style="color:var(--text-muted); margin-top:5px; font-size:0.9rem; margin-bottom: 15px;">Working Contact form by PHP.</p>
+                    <a href="https://github.com/muazraheel" target="_blank" class="cta-btn" style="padding: 0.6rem 1.2rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 8px;">
+                        <i class="fab fa-github"></i> View Code
+                    </a>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="p-image-wrap" onclick="openLightbox('azertowebsite1.png')">
+                    <img src="azertowebsite1.png" alt="Crypto">
+                    <div class="p-overlay"><i class="fas fa-expand" style="font-size: 2rem; color: white;"></i></div>
+                </div>
+                <div class="p-content">
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <span class="p-tag" style="background: rgba(255,0,60,0.1); padding: 2px 8px; border-radius: 4px;">HTML</span>
+                        <span class="p-tag" style="background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px;">CSS</span>
+                        <span class="p-tag" style="background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px;">JS</span>
+                    </div>
+                    <h3>Azerto Gaming Website</h3>
+                    <p style="color:var(--text-muted); margin-top:5px; font-size:0.9rem; margin-bottom: 15px;">Azerto Gaming Website , Azerto is a SAMP server.</p>
+                    <a href="https://github.com/muazraheel" target="_blank" class="cta-btn" style="padding: 0.6rem 1.2rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 8px;">
+                        <i class="fab fa-github"></i> View Code
+                    </a>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="p-image-wrap" onclick="openLightbox('rifiwebsite.png')">
+                    <img src="rifiwebsite.png" alt="Blog">
+                    <div class="p-overlay"><i class="fas fa-expand" style="font-size: 2rem; color: white;"></i></div>
+                </div>
+                <div class="p-content">
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <span class="p-tag" style="background: rgba(255,0,60,0.1); padding: 2px 8px; border-radius: 4px;">Python</span>
+                    </div>
+                    <h3>Rifa Furnituring Website</h3>
+                    <p style="color:var(--text-muted); margin-top:5px; font-size:0.9rem; margin-bottom: 15px;">Rifa Furnituring Website where we can upload work , request a furniture - all based on SAMP.</p>
+                    <a href="https://github.com/muazraheel" target="_blank" class="cta-btn" style="padding: 0.6rem 1.2rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 8px;">
+                        <i class="fab fa-github"></i> View Code
+                    </a>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="p-image-wrap" onclick="openLightbox('azertowebsite.png')">
+                    <img src="azertowebsite.png" alt="Code">
+                    <div class="p-overlay"><i class="fas fa-expand" style="font-size: 2rem; color: white;"></i></div>
+                </div>
+                <div class="p-content">
+                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                        <span class="p-tag" style="background: rgba(255,0,60,0.1); padding: 2px 8px; border-radius: 4px;">Python</span>
+                        <span class="p-tag" style="background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px;">PHP</span>
+                    </div>
+                    <h3>Azerto Gaming RPG</h3>
+                    <p style="color:var(--text-muted); margin-top:5px; font-size:0.9rem; margin-bottom: 15px;">Azerto Gaming RPG Panel.</p>
+                    <a href="https://github.com/muazraheel/" target="_blank" class="cta-btn" style="padding: 0.6rem 1.2rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 8px;">
+                        <i class="fab fa-github"></i> View Code
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+            <section id="bots">
+        <span class="section-tag">03 / Discord Systems</span>
+        <h2 class="headline">Discord Bots</h2>
+        <div class="project-grid">
+            <div class="project-card">
+                <div class="p-image-wrap" onclick="openLightbox('LogoDowntown.png')">
+                    <img src="LogoDowntown.png" alt="DownTown Cabs">
+                    <div class="p-overlay"><i class="fas fa-search-plus"></i></div>
+                </div>
+                <div class="p-content">
+                    <h3 style="text-align: center;">DownTown Cabs</h3>
+                    <p style="color:var(--text-muted); text-align: center; margin-top:5px; font-size:0.9rem;">Discord Bot</p>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="p-image-wrap" onclick="openLightbox('RifaLogo.png')">
+                    <img src="RifaLogo.png" alt="Rifa Decorations">
+                    <div class="p-overlay"><i class="fas fa-search-plus"></i></div>
+                </div>
+                <div class="p-content">
+                    <h3 style="text-align: center;">Rifa Decorations</h3>
+                    <p style="color:var(--text-muted); text-align: center; margin-top:5px; font-size:0.9rem;">Discord Bot With Points and Admin Commands, Fully Customizable.</p>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="p-image-wrap" onclick="openLightbox('tr13.png')">
+                    <img src="tr13.png" alt="Troonville Rifa 13">
+                    <div class="p-overlay"><i class="fas fa-search-plus"></i></div>
+                </div>
+                <div class="p-content">
+                    <h3 style="text-align: center;">Troonville Rifa 13</h3>
+                    <p style="color:var(--text-muted); text-align: center; margin-top:5px; font-size:0.9rem;">Admin Command, Members Details with beautiful embed Messages, Ban | Kick | Warn and other admin commands.</p>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="p-image-wrap" onclick="openLightbox('LMCF.jpg')">
+                    <img src="LMCF.jpg" alt="LMCF">
+                    <div class="p-overlay"><i class="fas fa-search-plus"></i></div>
+                </div>
+                <div class="p-content">
+                    <h3 style="text-align: center;">LMCF</h3>
+                    <p style="color:var(--text-muted); text-align: center; margin-top:5px; font-size:0.9rem;">Fully Organized Bot with all the feature need for your server. Passport System.</p>
+                </div>
+            </div>
+    </section>
+
+            <section id="contact">
+    <span class="section-tag">04 / Contact</span>
+    <h2 class="headline">Contact Me</h2>
+
+    <div class="contact-layout">
+        <div>
+            <h3 style="font-size: 1.5rem; margin-bottom: 1rem;">Let's Collaborate</h3>
+            <p style="color: var(--text-muted); line-height: 1.6; margin-bottom: 2rem;">
+                Ready to start your next digital legacy? Reach out via the terminal form or establish connection through social signals.
+            </p>
+
+            <div style="display: flex; gap: 20px; font-size: 1.5rem;">
+                <a href="https://github.com/muazraheel" style="color: white; transition: 0.3s;" target="_blank"><i class="fab fa-github"></i></a>
+                <a href="https://www.instagram.com/muazraheel_/" style="color: white; transition: 0.3s;" target="_blank"><i class="fab fa-instagram"></i></a>
+                <a href="https://www.linkedin.com/in/muaz-raheel-b65a072b7/" style="color: white; transition: 0.3s;" target="_blank"><i class="fab fa-linkedin"></i></a>
+                <a href="https://x.com/Muaz_Raheel" style="color: white; transition: 0.3s;" target="_blank"><i class="fab fa-twitter"></i></a>
+            </div>
+        </div>
+
+        <!-- CONNECTED FORM -->
+        <form 
+            action="https://forms.un-static.com/forms/22fbcd22423f420b9ce3b03fc1bbf47e243d9e20"
+            method="POST"
+        >
+            <div class="input-group">
+                <input 
+                    type="text" 
+                    name="name"
+                    class="input-field" 
+                    placeholder="IDENTITY (NAME)" 
+                    required
+                >
+            </div>
+
+            <div class="input-group">
+                <input 
+                    type="email" 
+                    name="email"
+                    class="input-field" 
+                    placeholder="SIGNAL (EMAIL)" 
+                    required
+                >
+            </div>
+
+            <div class="input-group">
+                <textarea 
+                    rows="5" 
+                    name="message"
+                    class="input-field" 
+                    placeholder="MESSAGE CONTENT" 
+                    required
+                ></textarea>
+            </div>
+
+            <button type="submit" class="submit-btn">
+                TRANSMIT MESSAGE
+            </button>
+        </form>
+    </div>
+</section>
+
+        </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+        <script>
+const dot = document.getElementById('c-dot');
+const ring = document.getElementById('c-ring');
+
+document.addEventListener('mousemove', (e) => {
+    // Instant dot follow
+    gsap.to(dot, {
+        x: e.clientX - 3,
+        y: e.clientY - 3,
+        duration: 0
+    });
+
+    // Smooth ring follow
+    gsap.to(ring, {
+        x: e.clientX - 20,
+        y: e.clientY - 20,
+        duration: 0.15
+    });
+});
+
+/* Hover interaction */
+document.querySelectorAll('a, button, .glow-btn').forEach(el => {
+    el.addEventListener('mouseenter', () => {
+        ring.style.transform = 'scale(1.6)';
+        ring.style.background = 'rgba(255, 0, 60, 0.15)';
+    });
+
+    el.addEventListener('mouseleave', () => {
+        ring.style.transform = 'scale(1)';
+        ring.style.background = 'transparent';
+    });
+});
+            // 1. Preloader Logic
+            window.addEventListener('load', () => {
+                const preloader = document.getElementById('preloader');
+                setTimeout(() => {
+                    preloader.style.opacity = '0';
+                    setTimeout(() => {
+                        preloader.style.display = 'none';
+                    }, 500);
+                }, 1500); // Fake load time for effect
+            });
+
+            // 2. Lightbox Logic
+            const modal = document.getElementById('lightbox-modal');
+            const modalImg = document.getElementById('lightbox-img');
+
+            function openLightbox(src) {
+                modalImg.src = src;
+                modal.classList.add('active');
+                document.body.style.overflow = 'hidden'; // Stop background scrolling
+            }
+
+            function closeLightbox() {
+                modal.classList.remove('active');
+                document.body.style.overflow = 'auto'; // Resume scrolling
+            }
+
+            // Close on click outside image
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeLightbox();
+            });
+
+            // 3. Three.js Background (Responsive)
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('webgl-background'), alpha: true, antialias: true });
+            
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            // Create Particle Sphere
+            const geometry = new THREE.IcosahedronGeometry(10, 2);
+            const material = new THREE.MeshBasicMaterial({ 
+                color: 0xff003c, 
+                wireframe: true, 
+                transparent: true, 
+                opacity: 0.08 
+            });
+            const sphere = new THREE.Mesh(geometry, material);
+            scene.add(sphere);
+
+            camera.position.z = 25;
+
+            // Animation Loop
+            function animate() {
+                requestAnimationFrame(animate);
+                sphere.rotation.y += 0.001;
+                sphere.rotation.x += 0.0005;
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            // Handle Resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // 4. Scroll Animations (GSAP)
+            gsap.registerPlugin(ScrollTrigger);
+
+            // Animate Sections
+            document.querySelectorAll('section').forEach(section => {
+                gsap.from(section.children, {
+                    scrollTrigger: {
+                        trigger: section,
+                        start: "top 80%",
+                        toggleActions: "play none none reverse"
+                    },
+                    y: 50,
+                    opacity: 0,
+                    duration: 0.8,
+                    stagger: 0.1,
+                    ease: "power3.out"
+                });
+            });
+
+            // Highlight Nav Link on Scroll
+            const sections = document.querySelectorAll('section');
+            const navLi = document.querySelectorAll('.nav-item');
+
+            window.addEventListener('scroll', () => {
+                let current = '';
+                sections.forEach(section => {
+                    const sectionTop = section.offsetTop;
+                    const sectionHeight = section.clientHeight;
+                    if (pageYOffset >= (sectionTop - sectionHeight / 3)) {
+                        current = section.getAttribute('id');
+                    }
+                });
+
+                navLi.forEach(a => {
+                    a.classList.remove('active');
+                    if (a.getAttribute('href').includes(current)) {
+                        a.classList.add('active');
+                    }
+                });
+            });
+        </script>
+    </body>
+    </html>
